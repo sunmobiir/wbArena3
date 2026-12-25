@@ -200,8 +200,16 @@ export function useInteraction(surface: Ref<HTMLElement | null>) {
     send({ kind: 'live', type: 'trail', trail: kind, trailId: id, x: p.x, y: p.y, width, color })
   }
 
+  function releaseLaser() {
+    if (gesture.kind !== 'laser') return
+    const { trail: trailId } = gesture
+    ui.endTrails((t) => t.id === trailId)
+    send({ kind: 'live', type: 'trail-end', trailId })
+  }
+
   /** Abandon whatever is in progress (second finger down, pointercancel) */
   function abort() {
+    releaseLaser()
     if (gesture.kind !== 'none' && gesture.kind !== 'pan' && gesture.kind !== 'pinch') {
       if (!ui.editingId) board.cancelPreview()
     }
@@ -439,6 +447,7 @@ export function useInteraction(surface: Ref<HTMLElement | null>) {
       return
     }
     if (e.type === 'pointercancel') return abort()
+    releaseLaser()
     const p = screenPoint(e)
     gesture = { kind: 'none' }
     ui.busy = false

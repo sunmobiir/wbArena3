@@ -31,6 +31,7 @@ export const useCollabStore = defineStore('collab', () => {
   function remove(id: string) {
     delete peers.value[id]
     useBoardStore().dropPeer(id)
+    useUiStore().endTrails((t) => t.from === id)
   }
 
   function receive(msg: Message) {
@@ -73,7 +74,10 @@ export const useCollabStore = defineStore('collab', () => {
         sender.selection = msg.ids
         break
       case 'trail':
-        ui.addTrailPoint(msg.trailId, msg.trail, { x: msg.x, y: msg.y }, msg.width, msg.color)
+        ui.addTrailPoint(msg.trailId, msg.trail, { x: msg.x, y: msg.y }, msg.width, msg.color, msg.from)
+        break
+      case 'trail-end':
+        ui.endTrails((t) => t.id === msg.trailId)
         break
       case 'viewport':
         if (ui.syncView) {

@@ -12,6 +12,10 @@ export interface Trail {
   color: string
   width: number
   points: { x: number; y: number; t: number }[]
+  /** the laser button is still down, so the dot stays lit */
+  held?: boolean
+  /** peer that owns a remote trail */
+  from?: string
 }
 
 export interface Particle {
@@ -105,18 +109,32 @@ export const useUiStore = defineStore('ui', () => {
   const prune = () => {
     const now = performance.now()
     trails.value = trails.value
-      .map((t) => ({ ...t, points: t.points.filter((p) => now - p.t < TRAIL_LIFE[t.kind]) }))
+      .map((t) => ({
+        ...t,
+        // a held laser keeps its newest point, so the dot doesn't vanish while standing still
+        points: t.points.filter((p, i) => now - p.t < TRAIL_LIFE[t.kind] || (t.held && i === t.points.length - 1)),
+      }))
       .filter((t) => t.points.length)
     frame = trails.value.length ? requestAnimationFrame(prune) : 0
   }
 
-  function addTrailPoint(id: string, kind: TrailKind, p: Point, width: number, color: string) {
+  function addTrailPoint(id: string, kind: TrailKind, p: Point, width: number, color: string, from?: string) {
     const point = { ...p, t: performance.now() }
     const existing = trails.value.find((t) => t.id === id)
     trails.value = existing
       ? trails.value.map((t) => (t.id === id ? { ...t, points: [...t.points, point] } : t))
-      : [...trails.value, { id, kind, color, width, points: [point] }]
+      : [...trails.value, { id, kind, color, width, from, held: kind === 'laser', points: [point] }]
     if (!frame) frame = requestAnimationFrame(prune)
+  }
+
+  /** Release held trails; the dot then fades out from this moment */
+  function endTrails(match: (t: Trail) => boolean) {
+    const now = performance.now()
+    trails.value = trails.value.map((t) =>
+      t.held && match(t)
+        ? { ...t, held: false, points: t.points.map((p, i) => (i === t.points.length - 1 ? { ...p, t: now } : p)) }
+        : t,
+    )
   }
 
   let particleId = 0
@@ -159,6 +177,7 @@ export const useUiStore = defineStore('ui', () => {
     panBy,
     zoomAt,
     addTrailPoint,
+    endTrails,
     burst,
   }
 })

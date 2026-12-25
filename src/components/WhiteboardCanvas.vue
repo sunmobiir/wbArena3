@@ -6,6 +6,7 @@ import { MousePointer2 } from '@lucide/vue'
 import type { Patch } from '@/types'
 import ElementNode from './ElementNode.vue'
 import TextEditor from './TextEditor.vue'
+import LaserLayer from './LaserLayer.vue'
 import { useInteraction } from '@/composables/useInteraction'
 import { anchorPoint, connectorPoints, elementBox, measureText, SIDES } from '@/lib/geometry'
 import { contentLayerRef, stageRef } from '@/lib/stage'
@@ -180,12 +181,15 @@ const remoteSelections = computed(() =>
   ),
 )
 
+// lasers are drawn by LaserLayer; only the eraser trail lives on the Konva stage
 const trails = computed(() =>
-  ui.trails.map((t) => ({ ...t, flat: t.points.flatMap((p) => [p.x, p.y]) })).map((t) => ({
-    ...t,
-    // a lone point still needs a segment to be visible
-    flat: t.flat.length === 2 ? [...t.flat, t.flat[0] + 0.1, t.flat[1]] : t.flat,
-  })),
+  ui.trails
+    .filter((t) => t.kind === 'eraser')
+    .map((t) => {
+      const flat = t.points.flatMap((p) => [p.x, p.y])
+      // a lone point still needs a segment to be visible
+      return { ...t, flat: flat.length === 2 ? [...flat, flat[0] + 0.1, flat[1]] : flat }
+    }),
 )
 
 const cursors = computed(() =>
@@ -235,15 +239,11 @@ const cursors = computed(() =>
             v-if="ui.marquee"
             :config="{ ...ui.marquee, fill: '#6366f11a', stroke: '#6366f1', strokeWidth: px, listening: false }"
           />
-          <template v-for="t in trails" :key="t.id">
-            <v-line
-              :config="{ points: t.flat, stroke: t.color, strokeWidth: t.width, opacity: t.kind === 'laser' ? 0.85 : 0.4, lineCap: 'round', lineJoin: 'round', tension: 0.4, shadowColor: t.color, shadowBlur: t.kind === 'laser' ? 16 : 0, listening: false }"
-            />
-            <v-line
-              v-if="t.kind === 'laser'"
-              :config="{ points: t.flat, stroke: '#ffffff', strokeWidth: t.width * 0.3, lineCap: 'round', lineJoin: 'round', tension: 0.4, listening: false }"
-            />
-          </template>
+          <v-line
+            v-for="t in trails"
+            :key="t.id"
+            :config="{ points: t.flat, stroke: t.color, strokeWidth: t.width, opacity: 0.4, lineCap: 'round', lineJoin: 'round', tension: 0.4, listening: false }"
+          />
           <v-transformer
             ref="transformer"
             :config="transformerConfig"
@@ -256,6 +256,8 @@ const cursors = computed(() =>
     </div>
 
     <TextEditor />
+
+    <LaserLayer />
 
     <div class="pointer-events-none absolute inset-0 overflow-hidden">
       <div

@@ -101,6 +101,7 @@ export type LiveMessage =
   | { kind: 'live'; type: 'preview'; items: Change[] }
   | { kind: 'live'; type: 'selection'; ids: string[] }
   | { kind: 'live'; type: 'trail'; trail: TrailKind; trailId: string; x: number; y: number; width: number; color: string }
+  | { kind: 'live'; type: 'trail-end'; trailId: string }
   | { kind: 'live'; type: 'viewport'; cx: number; cy: number; scale: number }
 
 export type SyncMessage =
